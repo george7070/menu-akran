@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rQNrbFkjSh+3eCKujlFlkgSQo70tEGwJmUqZ8OYVEzo='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ytQ5U4oeJo3oHis8b74jiNWfWd4QIQGYFhIDQjK3Uug='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no, email=no, address=no">
@@ -273,9 +273,19 @@ const hideLoader = () => loader.classList.add("hide");
     const pending = live ? store.get("entryPending") : null;
     if (pending) { try { send(JSON.parse(pending)).then(() => store.del("entryPending")).catch(() => {}); } catch (e) { store.del("entryPending"); } }
 
-    // Returning visitors (already entered once on this device) go straight in.
-    const returning = live && store.get("entryDone");
-    if (returning) openPages(); else $("gate").hidden = false;
+    // Returning visitors go straight in; the first visit of each new day (Cairo time) re-sends their saved entry.
+    const cairoDay = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } };
+    const saved = live ? store.get("entryInfo") : null;
+    if (saved) {
+      openPages();
+      const today = cairoDay();
+      if (store.get("entryDay") !== today) {
+        store.set("entryDay", today);
+        try { send(JSON.parse(saved)).catch(() => store.set("entryPending", saved)); } catch (e) { store.del("entryInfo"); }
+      }
+    } else {
+      $("gate").hidden = false;
+    }
     const err = (text) => { $("gateErr").textContent = text; $("gateErr").hidden = !text; };
     const latin = (v) => String(v).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x6F0);
     $("gateForm").addEventListener("submit", async (ev) => {
@@ -289,10 +299,11 @@ const hideLoader = () => loader.classList.add("hide");
       if (live) {
         showLoader();
         const payload = { name, phone };
+        store.set("entryInfo", JSON.stringify(payload));
+        store.set("entryDay", cairoDay());
         try { await Promise.race([send(payload), new Promise((r) => setTimeout(r, 10000))]); }
         catch (e) { store.set("entryPending", JSON.stringify(payload)); }   // not delivered: kept and sent on the next visit
       }
-      if (live) store.set("entryDone", "1");
       openPages();
       hideLoader();
       $("gateBtn").disabled = false;
