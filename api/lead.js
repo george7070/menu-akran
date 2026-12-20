@@ -1,4 +1,3 @@
-// api/lead.js: receives the visitor's name, phone and visit time from the menu and forwards them to your Telegram bot.
 // The bot token stays here on the server (Vercel Environment Variables), never in the public page.
 const recent = new Map();   // phone -> time of the last entry (best-effort protection against repeats and floods)
 let windowStart = 0, windowCount = 0;
@@ -23,7 +22,7 @@ module.exports = async (req, res) => {
   // A time that is missing, in the future or older than a week is replaced by the server's time.
   const at = Number(d && d.at);
   const visit = Number.isFinite(at) && at <= now + 300000 && at >= now - 7 * 86400000 ? at : now;
-  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short", hour12: true }).format(visit) + " (Cairo)";
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short", hour12: true }).format(visit);
   if (now - windowStart > 60000) { windowStart = now; windowCount = 0; }
   if (++windowCount > 60 || now - (recent.get(phone) || 0) < 60000) return res.status(429).json({ ok: false });
   recent.set(phone, now);
